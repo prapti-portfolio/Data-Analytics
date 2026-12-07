@@ -1,0 +1,56 @@
+# Load required libraries
+library(tidyverse)
+library(corrplot)
+library(scales)
+
+# Create output directory for plots
+dir.create("assets/r_model_plots", recursive = TRUE, showWarnings = FALSE)
+
+# 1. Load SQL-extracted Analytical Base Table
+abt <- read_csv("data/abt_customer_churn.csv")
+
+# 2. Summary Statistics & Class Balance Check
+glimpse(abt)
+summary(abt %>% select(purchase_frequency, avg_order_value, total_spent,
+                       recency_days, loyalty_score, engagement_score, churn_flag))
+
+churn_dist <- abt %>%
+  count(churn_flag) %>%
+  mutate(pct = round(n / sum(n) * 100, 2))
+print(churn_dist)
+
+# 3. Plot 1: Churn Rate by Recency Tier & Customer Segment
+p1 <- abt %>%
+  group_by(recency_tier, customer_segment) %>%
+  summarise(churn_rate = mean(churn_flag), .groups = "drop") %>%
+  ggplot(aes(x = recency_tier, y = churn_rate, fill = customer_segment)) +
+  geom_col(position = "dodge") +
+  scale_y_continuous(labels = percent_format()) +
+  labs(title = "Churn Rate by Recency Tier & Customer Segment",
+       x = "Recency Tier", y = "Churn Rate", fill = "Segment") +
+  theme_minimal()
+
+ggsave("assets/r_model_plots/01_churn_by_recency_segment.png", p1, width = 8, height = 5, dpi = 300)
+
+# 4. Plot 2: Outlier & Distribution Check (Loyalty Score vs. Churn)
+p2 <- ggplot(abt, aes(x = factor(churn_flag, labels = c("Retained", "Churned")),
+                      y = loyalty_score, fill = factor(churn_flag))) +
+  geom_boxplot(alpha = 0.8, outlier.alpha = 0.2) +
+  labs(title = "Loyalty Score Distribution by Churn Status",
+       x = "Customer Status", y = "Loyalty Score") +
+  theme_minimal() +
+  theme(legend.position = "none")
+
+ggsave("assets/r_model_plots/02_loyalty_boxplot.png", p2, width = 7, height = 5, dpi = 300)
+
+# 5. Plot 3: Feature Correlation Matrix
+num_cols <- abt %>%
+  select(purchase_frequency, avg_order_value, total_spent, recency_days,
+         website_visits, discount_usage_rate, email_open_rate,
+         cart_abandonment_rate, loyalty_score, engagement_score, churn_flag)
+
+png("assets/r_model_plots/03_correlation_matrix.png", width = 900, height = 800, res = 120)
+corrplot(cor(num_cols, use = "complete.obs"), method = "color", type = "upper",
+         tl.cex = 0.8, addCoef.col = "black", number.cex = 0.65,
+         title = "Behavioral Feature Correlation Matrix", mar = c(0,0,2,0))
+dev.off()
