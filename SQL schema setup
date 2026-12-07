@@ -1,0 +1,65 @@
+ (
+    customer_id VARCHAR(20) PRIMARY KEY,
+    age_group VARCHAR(20),
+    gender VARCHAR(20),
+    region VARCHAR(30),
+    customer_segment VARCHAR(30),
+    preferred_channel VARCHAR(30),
+    purchase_frequency INT,
+    avg_order_value NUMERIC(10, 2),
+    total_spent NUMERIC(12, 2),
+    recency_days INT,
+    website_visits INT,
+    discount_usage_rate NUMERIC(5, 2),
+    email_open_rate NUMERIC(5, 2),
+    cart_abandonment_rate NUMERIC(5, 2),
+    loyalty_score INT,
+    engagement_score NUMERIC(5, 2),
+    churn_risk VARCHAR(20),
+    churn_flag INT
+);
+
+-- Import CSV (PostgreSQL example; in SQLite/MySQL use your client's CSV import wizard)
+-- \copy raw_customer_churn FROM 'data/retail_customer_churn_100k.csv' DELIMITER ',' CSV HEADER;
+
+-- 2. Normalized Relational Schema (Dimension & Fact Tables)
+DROP TABLE IF EXISTS fact_customer_behavior;
+DROP TABLE IF EXISTS dim_customers;
+
+CREATE TABLE dim_customers (
+    customer_id VARCHAR(20) PRIMARY KEY,
+    age_group VARCHAR(20),
+    gender VARCHAR(20),
+    region VARCHAR(30),
+    customer_segment VARCHAR(30),
+    preferred_channel VARCHAR(30)
+);
+
+CREATE TABLE fact_customer_behavior (
+    customer_id VARCHAR(20) PRIMARY KEY REFERENCES dim_customers(customer_id),
+    purchase_frequency INT,
+    avg_order_value NUMERIC(10, 2),
+    total_spent NUMERIC(12, 2),
+    recency_days INT,
+    website_visits INT,
+    discount_usage_rate NUMERIC(5, 2),
+    email_open_rate NUMERIC(5, 2),
+    cart_abandonment_rate NUMERIC(5, 2),
+    loyalty_score INT,
+    engagement_score NUMERIC(5, 2),
+    churn_risk VARCHAR(20),
+    churn_flag INT
+);
+
+-- Populate Normalized Tables
+INSERT INTO dim_customers
+SELECT DISTINCT customer_id, age_group, gender, region, customer_segment, preferred_channel
+FROM raw_customer_churn
+WHERE customer_id IS NOT NULL;
+
+INSERT INTO fact_customer_behavior
+SELECT customer_id, purchase_frequency, avg_order_value, total_spent, recency_days,
+       website_visits, discount_usage_rate, email_open_rate, cart_abandonment_rate,
+       loyalty_score, engagement_score, churn_risk, churn_flag
+FROM raw_customer_churn
+WHERE customer_id IS NOT NULL;
