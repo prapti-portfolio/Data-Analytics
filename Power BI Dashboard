@@ -1,0 +1,19 @@
+Total Customers = COUNTROWS('scored_customer_churn_bi')
+
+Churned Customers = CALCULATE(COUNTROWS('scored_customer_churn_bi'), 'scored_customer_churn_bi'[churn_flag] = 1)
+
+Overall Churn Rate = DIVIDE([Churned Customers], [Total Customers], 0)
+
+Total Revenue = SUM('scored_customer_churn_bi'[total_spent])
+
+Revenue at Risk = CALCULATE(SUM('scored_customer_churn_bi'[total_spent]), 'scored_customer_churn_bi'[predicted_churn_prob] >= 0.50)
+
+Revenue at Risk % = DIVIDE([Revenue at Risk], [Total Revenue], 0)
+
+Avg Churn Probability = AVERAGE('scored_customer_churn_bi'[predicted_churn_prob])
+
+High Risk VIP Customers = CALCULATE(
+    COUNTROWS('scored_customer_churn_bi'),
+    'scored_customer_churn_bi'[customer_segment] = "VIP",
+    'scored_customer_churn_bi'[ml_risk_band] = "Critical Risk (>70%)"
+)
